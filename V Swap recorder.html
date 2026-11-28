@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V Swap recorder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a field kit for a modder away from his PC: direct, upbeat, no jargon.
+IDEA: the yellow-and-black job terminal from Night City, turned into a script reader and a checklist.
+PICTURE: the teleprompter itself: one huge line, mood tag, big next button.
+COLOUR and TYPE: Cyberpunk yellow #fcee0a on near-black, cyan for done, red for record; Rajdhani headings, Inter body.
+LAYOUT: tabs on top; on a folded phone one column, unfolded (Duo) the reader sits beside the line list.
+*/
+:root{color-scheme:dark;--y:#fcee0a;--k:#0b0c10;--p:#14161c;--p2:#1c1f27;--line:#2a2d36;--t:#e8e8e3;--m:#a3a9b4;--c:#3ee6ff;--r:#ff3b5c}
+:root[data-theme=light]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--k);color:var(--t);font:16px/1.55 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+header{background:var(--y);color:var(--k);padding:14px max(5vw,16px);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font:700 30px/1 Rajdhani,sans-serif;margin:0}
+header p{margin:0;font-weight:500;font-size:14px}
+nav{display:flex;background:var(--p);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;overflow-x:auto}
+nav a{flex:1 0 auto;text-align:center;color:var(--t);text-decoration:none;font-weight:600;padding:14px 12px;min-height:48px;border-bottom:3px solid transparent;white-space:nowrap}
+nav a[aria-current=page]{color:var(--y);border-bottom-color:var(--y);background:var(--p2)}
+main{padding:18px max(5vw,16px) 48px;max-width:1240px;margin:0 auto}
+section{display:none}section.on{display:block}
+h2{font:700 32px/1.05 Rajdhani,sans-serif;margin:0 0 6px;text-wrap:balance}
+h3{font:700 21px/1.1 Rajdhani,sans-serif;margin:0 0 8px}
+.lead{color:var(--m);margin:0 0 16px;max-width:66ch}
+.card{background:var(--p);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+.grid{display:grid;gap:16px}
+@media(min-width:700px){.grid.two{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
+.btn{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 18px;border-radius:10px;border:0;font:600 16px Inter,sans-serif;background:var(--p2);color:var(--t);cursor:pointer;text-decoration:none}
+.btn.pri{background:var(--y);color:var(--k)}
+.btn:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+/* teleprompter */
+.reader{background:#000;border:2px solid var(--y);border-radius:16px;padding:22px 20px;min-height:340px;display:flex;flex-direction:column}
+.mood{display:inline-block;padding:4px 12px;border-radius:7px;color:var(--k);font-weight:700;font-size:14px}
+.count{color:var(--m);font-size:14px;margin-left:8px}
+.line{font-size:clamp(26px,6.4vw,40px);line-height:1.25;margin:18px 0;flex:1;text-wrap:pretty}
+.big{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+.big .btn{min-height:64px;font-size:18px}
+.bar{height:8px;background:var(--p2);border-radius:4px;overflow:hidden;margin-top:14px}
+.bar i{display:block;height:100%;background:var(--y);width:0;transition:width .2s}
+.recrow{display:flex;align-items:center;gap:16px;margin-bottom:14px}
+.rec{width:84px;height:84px;border-radius:50%;border:0;background:var(--r);display:grid;place-items:center;flex:none;cursor:pointer}
+.rec i{width:30px;height:30px;border-radius:50%;background:var(--k);display:block}
+.rec.on i{border-radius:6px;width:26px;height:26px}
+.rec.on{box-shadow:0 0 0 8px rgba(255,59,92,.3)}
+.big.three{grid-template-columns:1fr 1fr 1.6fr}
+.meter{margin-top:8px}
+.timer{display:flex;align-items:center;gap:12px;margin-top:14px;color:var(--m);font-size:14px;flex-wrap:wrap}
+.timer input[type=range]{flex:1;min-width:140px;accent-color:var(--y)}
+.timer label{display:flex;align-items:center;gap:8px;min-height:44px}
+.timer input[type=checkbox]{width:22px;height:22px;accent-color:var(--y)}
+.lines{list-style:none;margin:0;padding:0;max-height:560px;overflow:auto}
+.lines li{display:flex;gap:10px;align-items:flex-start;padding:10px 4px;border-top:1px solid var(--line);cursor:pointer}
+.lines li.cur{background:var(--p2)}
+.lines .n{color:var(--m);font-size:13px;width:26px;flex:none;text-align:right;font-variant-numeric:tabular-nums}
+.lines .tx{flex:1;font-size:15px}
+.lines .dot{width:10px;height:10px;border-radius:50%;margin-top:7px;flex:none}
+.lines li.done .tx{color:var(--m)}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{counter-increment:s;position:relative;padding:12px 0 12px 46px;border-top:1px solid var(--line)}
+.steps li:first-child{border-top:0}
+.steps li::before{content:counter(s,decimal-leading-zero);position:absolute;left:0;top:10px;font:700 24px Rajdhani,sans-serif;color:var(--y)}
+.steps b{display:block}
+.steps span{color:var(--m);font-size:15px}
+/* checklist */
+.check{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+.check:first-of-type{border-top:0}
+.check input{width:26px;height:26px;flex:none;margin:2px 0 0;accent-color:var(--c)}
+.check label{flex:1;cursor:pointer}
+.check b{display:block}
+.check small{display:block;color:var(--m);font-size:14px}
+.check a{color:var(--c);font-size:14px;white-space:nowrap}
+.check.done b{color:var(--m);text-decoration:line-through}
+.prog{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.prog .bar{flex:1;margin:0}
+.prog .bar i{background:var(--c)}
+.note{border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--m);font-size:15px;background:var(--k)}
+.note b{color:var(--t)}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--p2);color:var(--m);margin-left:6px;vertical-align:2px}
+.small{font-size:13px;color:var(--m)}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>V Swap</h1>
+  <p>on the go: record your lines and get set up before you're home</p>
+</header>
+<nav aria-label="Sections">
+  <a href="#record">Record lines</a>
+  <a href="#scan">Scan head</a>
+  <a href="#setup">PC setup</a>
+  <a href="#tonight">At home</a>
+</nav>
+<main>
+
+<section id="record" aria-labelledby="h-record">
+  <div class="grid two">
+    <div>
+      <h2 id="h-record">Record your lines</h2>
+      <p class="lead">Tap the red button, read the line in its mood, tap again. Each take is saved on this phone, so you can stop and come back any time. Nothing is uploaded.</p>
+      <div class="reader" aria-live="polite">
+        <div><span class="mood" id="mood">Calm</span><span class="count" id="count"></span><span class="pill" id="have"></span></div>
+        <div class="line" id="line"></div>
+        <div class="recrow">
+          <button class="rec" id="rec" type="button" aria-label="Record this line"><i></i></button>
+          <div style="flex:1">
+            <div id="rtime" class="small">Tap to record</div>
+            <div class="bar meter" aria-hidden="true"><i id="lvl"></i></div>
+          </div>
+        </div>
+        <div class="big three">
+          <button class="btn" id="back" type="button">‹ Back</button>
+          <button class="btn" id="play" type="button">Play</button>
+          <button class="btn pri" id="next" type="button">Next ›</button>
+        </div>
+        <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+      </div>
+      <p class="small" id="micmsg" style="margin-top:10px"></p>
+      <div class="card" style="margin-top:16px">
+        <h3>Send them home</h3>
+        <p class="small" style="margin:0 0 10px">Saves one .zip of all your takes. At home, send it from the V Swap Safari page (Voice tab) or drop it on "Use audio I already have…" on the PC.</p>
+        <div class="row" style="margin-top:0">
+          <button class="btn pri" id="export" type="button">Save all to Files</button>
+          <button class="btn" id="wipe" type="button">Delete all takes</button>
+        </div>
+        <p class="small" id="expmsg"></p>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Before you start</h3>
+      <ol class="steps">
+        <li><b>Find a quiet room</b><span>No TV, fan or traffic. A closet full of clothes is perfect.</span></li>
+        <li><b>Allow the microphone</b><span>Safari asks the first time you tap record. Tap Allow.</span></li>
+        <li><b>Phone a hand's width from your mouth</b><span>Same distance every line. Headphones with a mic are fine too.</span></li>
+        <li><b>Act it</b><span>Angry should sound angry. V's lines are full of emotion, so your model needs it too.</span></li>
+        <li><b>Check a few</b><span>Tap Play after your first lines. Re-record any line by just recording it again.</span></li>
+      </ol>
+      <h3 style="margin-top:18px">Lines <span class="small" id="doneCount"></span></h3>
+      <ul class="lines" id="lines"></ul>
+    </div>
+  </div>
+</section>
+
+<section id="scan" aria-labelledby="h-scan">
+  <h2 id="h-scan">Scan your head with KIRI Engine</h2>
+  <p class="lead">You can do this right now on your phone. KIRI builds the 3D head in its cloud, so no PC is needed. You'll send the file to V Swap when you're home.</p>
+  <div class="grid two">
+    <div class="card">
+      <ol class="steps">
+        <li><b>Get KIRI Engine</b><span>Free on the App Store. Make a free account.</span></li>
+        <li><b>Set up the shot</b><span>Sit on a stool or swivel chair in soft, even light. No window right behind you. Neutral face, eyes open, hair tied back or freshly cut.</span></li>
+        <li><b>Choose Photo Scan</b><span>Have a friend walk slowly around you taking photos: one ring at eye level, one from above, one from below. Around 70 to 100 photos.</span></li>
+        <li><b>Stay perfectly still</b><span>Pick a spot on the wall to stare at. Any movement blurs your face.</span></li>
+        <li><b>Upload and wait</b><span>KIRI processes it in the cloud. It can take 10 to 30 minutes.</span></li>
+        <li><b>Export as .glb</b><span>Export › GLB, then Save to Files. GLB keeps your skin colour in one file.</span></li>
+      </ol>
+      <div class="row"><a class="btn pri" href="https://www.kiriengine.app">Get KIRI Engine</a></div>
+    </div>
+    <div>
+      <div class="card">
+        <h3>Shoot checklist</h3>
+        <div id="scanList"></div>
+      </div>
+      <div class="note"><b>No helper around?</b> Use a swivel chair: set the phone on a stand at eye height, turn yourself a little between photos, then repeat with the phone higher and lower. It's slower, but it works.</div>
+    </div>
+  </div>
+</section>
+
+<section id="setup" aria-labelledby="h-setup">
+  <h2 id="h-setup">What your PC needs</h2>
+  <p class="lead">Everything here is free. Tick things off as you go; your ticks stay on this phone.</p>
+  <div class="prog"><div class="bar"><i id="setupBar"></i></div><span id="setupPct" class="small"></span></div>
+  <div class="grid two">
+    <div class="card"><h3>Must have</h3><div id="must"></div></div>
+    <div class="card"><h3>Nice to have</h3><div id="nice"></div>
+      <div class="note" style="margin-top:12px"><b>Your RX 7900 XTX is AMD.</b> Applio's voice training runs fastest on NVIDIA cards. On AMD, follow Applio's AMD setup guide, or training falls back to the CPU: it still works, it just takes hours. Start it before bed.</div>
+    </div>
+  </div>
+</section>
+
+<section id="tonight" aria-labelledby="h-tonight">
+  <h2 id="h-tonight">Tonight, in this order</h2>
+  <p class="lead">About an hour of clicking, then the PC does the long parts while you sleep.</p>
+  <div class="grid two">
+    <div class="card">
+      <ol class="steps">
+        <li><b>Unzip VSwap.zip and run Setup.bat</b><span>Installs Python and the add-ons. Run it twice if it asks.</span></li>
+        <li><b>Start VSwap.bat, open Settings</b><span>Press Download next to anything with a red cross. Unzip into Documents\V Swap\tools and it finds them.</span></li>
+        <li><b>Press Phone, scan the QR code</b><span>On your iPhone, open the link in Safari.</span></li>
+        <li><b>Send your recordings</b><span>Voice tab › "Send a recording to PC". Pick the V Swap .zip you saved to Files.</span></li>
+        <li><b>Send your KIRI scan</b><span>Face tab › "Send scan to PC". Pick the .glb you saved to Files.</span></li>
+        <li><b>Voice step 2: Count, then Extract</b><span>Count first. If it says 0, tell Claude what the log says.</span></li>
+        <li><b>Face steps 2 and 3</b><span>Clean my scan, Find V's head files, Export, Fit it to my face.</span></li>
+        <li><b>Voice step 3: Train, then Convert</b><span>The long part. Start it before bed and leave the PC on.</span></li>
+        <li><b>Tomorrow: Review, Encode, Build + install</b><span>Spot-check from your phone, then one button installs the mod.</span></li>
+      </ol>
+    </div>
+    <div>
+      <div class="card">
+        <h3>Where you are</h3>
+        <div id="status"></div>
+      </div>
+      <div class="note">If anything goes wrong, screenshot the log on the right of the V Swap window, or open <b>Documents\V Swap\vswap_errors.log</b>, and send it to Claude.</div>
+    </div>
+  </div>
+</section>
+
+</main>
+<script>
+{
+const PROMPTS = [["Calm","The city looks almost peaceful from up here, if you don't listen too closely."],["Calm","Take the left exit, park behind the noodle stand, and wait for my call."],["Calm","I've had worse days. Not many, but a few."],["Calm","We split the money three ways, no questions, no arguments."],["Calm","Quarter past nine. Rain's coming in from the bay again."],["Calm","Just breathe. We've got time, and we've got a plan."],["Calm","Thursday works. Bring the chip and come alone."],["Calm","Every job looks simple until somebody starts shooting."],["Calm","My old man used to say you can't outrun your own shadow."],["Calm","Zero, four, seven, nine. Write that down somewhere safe."],["Angry","Get out of my way. I'm not asking twice."],["Angry","You sold us out for a handful of eddies?"],["Angry","Don't you dare walk away from me right now."],["Angry","I trusted you, and this is what I get?"],["Angry","Touch her again and you'll be eating through a tube."],["Angry","That was our deal, and you broke it!"],["Angry","Shut up and drive before I change my mind."],["Angry","Who gave you the right to decide that for me?"],["Sarcastic","Oh great, another corpo with a brilliant idea."],["Sarcastic","Sure, let's just walk in the front door. What could go wrong?"],["Sarcastic","Wow. Truly, the plan of a genius."],["Sarcastic","No, please, keep talking. I love being lectured."],["Sarcastic","Fantastic. My favorite thing. Sewers."],["Sarcastic","Right, because that worked so well last time."],["Sarcastic","Love what you've done with the place. Very bullet-hole chic."],["Sarcastic","Yeah, I'm sure the gang with rocket launchers will be reasonable."],["Shouting","Get down! Everybody get down, now!"],["Shouting","Behind you! Move, move, move!"],["Shouting","I need backup at the north gate!"],["Shouting","Hold the door! Don't let it close!"],["Shouting","Grenade! Take cover!"],["Shouting","Hey! Over here, you idiots!"],["Shouting","Run! The whole floor's coming down!"],["Shouting","Stop the car! Stop the car!"],["Hurt","I can't... I can't feel my left arm."],["Hurt","Just give me a second. I'll be fine."],["Hurt","Why didn't you tell me? I would've understood."],["Hurt","Ah, that's deep. That's really deep."],["Hurt","I keep thinking I could've saved him."],["Hurt","Please, don't leave. Not tonight."],["Hurt","Everything I touch falls apart eventually."],["Hurt","Hurts to breathe. Keep pressure on it."],["Whisper","Quiet. Two guards by the stairs."],["Whisper","Wait for the camera to turn, then go."],["Whisper","They're right on the other side of this wall."],["Whisper","Kill the lights. I'll take the one on the left."],["Whisper","If we get caught, you've never met me."],["Whisper","Slowly. The floor creaks near the window."],["Whisper","I think they're gone. Don't move yet."],["Whisper","Hand me the shard. Carefully."],["Laughing","Ha! Did you see his face? Priceless!"],["Laughing","Okay, okay, that was actually pretty funny."],["Laughing","We did it. We actually pulled it off!"],["Laughing","You're unbelievable, you know that?"],["Laughing","Drinks are on me tonight. All of them."],["Laughing","I haven't laughed like that in years."],["Laughing","Best birthday present ever. Seriously."],["Laughing","Ha, you call that driving? My grandma drives faster."],["Effort","Hngh! Come on, open!"],["Effort","Ugh! Hah... got it."]];
+const MOOD = {Calm:"#3ee6ff",Angry:"#ff3b5c",Sarcastic:"#c792ff",Shouting:"#ff8a00",Hurt:"#7aa2ff",Whisper:"#b8bec9",Laughing:"#5cff8a",Effort:"#fcee0a"};
+const MUST = [
+  ["blender","Blender","Cleans your scan and fits V's head to it.","https://www.blender.org/download/"],
+  ["wkit","WolvenKit CLI","Opens Cyberpunk's files. Get the zip named WolvenKit.Console.","https://github.com/WolvenKit/WolvenKit/releases"],
+  ["vgm","vgmstream","Turns the game's audio into normal .wav files. Get vgmstream-win64.zip.","https://github.com/vgmstream/vgmstream/releases"],
+  ["applio","Applio","Trains your voice model and re-voices V's lines. Run its run-install.bat once.","https://applio.org"],
+  ["wwise","Wwise 2019.2","Turns your lines back into game audio. Free account, install through the Audiokinetic Launcher.","https://www.audiokinetic.com/en/download"],
+  ["vo","Cyberpunk English voice pack","Check it's installed. It usually is.",""]
+];
+const NICE = [
+  ["expo","Expo Go on your iPhone","For the V Swap phone app. Free on the App Store.",""],
+  ["node","Node.js","Only for the phone app. StartPhoneApp.bat installs it for you.",""],
+  ["colmap","COLMAP and OpenMVS","Only if you photograph your head with the V Swap phone app instead of KIRI.","https://github.com/colmap/colmap/releases"]
+];
+const SCAN = [["light","Soft, even light, no window behind me"],["hair","Hair tied back, no hat or glasses"],["face","Neutral face, mouth closed, eyes open"],["rings","Three rings of photos: level, above, below"],["glb","Exported as .glb and saved to Files"]];
+
+const store = (() => { try { const k = "__t"; localStorage.setItem(k, "1"); localStorage.removeItem(k); return localStorage; } catch (e) { return null; } })();
+let S = { i: 0, read: [], ticks: {}, secs: 5 };
+try { S = Object.assign(S, JSON.parse(store && store.getItem("vswap-go") || "{}")); } catch (e) {}
+const save = () => { try { store && store.setItem("vswap-go", JSON.stringify(S)); } catch (e) {} };
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---- tabs on the #hash ---- */
+const TABS = ["record","scan","setup","tonight"];
+function route() {
+  const h = location.hash.slice(1), t = TABS.includes(h) ? h : "record";
+  TABS.forEach((x) => document.getElementById(x).classList.toggle("on", x === t));
+  document.querySelectorAll("nav a").forEach((a) => { if (a.getAttribute("href") === "#" + t) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+}
+addEventListener("hashchange", route);
+
+/* ---- takes kept in this browser (IndexedDB) ---- */
+const DB = { db: null,
+  open() { return this.db || (this.db = new Promise((res, rej) => { const r = indexedDB.open("vswap", 1); r.onupgradeneeded = () => r.result.createObjectStore("takes"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); },
+  async tx(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction("takes", mode); const out = fn(t.objectStore("takes")); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); },
+  put(i, blob) { return this.tx("readwrite", (st) => st.put(blob, i)); },
+  get(i) { return this.tx("readonly", (st) => st.get(i)); },
+  keys() { return this.tx("readonly", (st) => st.getAllKeys()); },
+  clear() { return this.tx("readwrite", (st) => st.clear()); },
+};
+let have = new Set();
+const fileName = (i) => `${String(i + 1).padStart(3, "0")}_${PROMPTS[i][0].toLowerCase()}.wav`;
+
+/* ---- reader ---- */
+const lines = $("#lines");
+lines.innerHTML = PROMPTS.map(([m, t], i) => `<li data-i="${i}"><span class="n">${i + 1}</span><span class="dot" style="background:${MOOD[m]}"></span><span class="tx">${esc(t)}</span></li>`).join("");
+lines.addEventListener("click", (e) => { const li = e.target.closest("li"); if (li && !rec) go(+li.dataset.i); });
+function draw() {
+  const [m, t] = PROMPTS[S.i];
+  $("#mood").textContent = m; $("#mood").style.background = MOOD[m];
+  $("#count").textContent = `Line ${S.i + 1} of ${PROMPTS.length}`;
+  $("#have").textContent = have.has(S.i) ? "recorded" : "";
+  $("#have").style.display = have.has(S.i) ? "" : "none";
+  $("#line").textContent = "“" + t + "”";
+  $("#bar").style.width = (have.size / PROMPTS.length * 100) + "%";
+  lines.querySelectorAll("li").forEach((li) => { const i = +li.dataset.i; li.classList.toggle("cur", i === S.i); li.classList.toggle("done", have.has(i)); });
+  $("#doneCount").textContent = `${have.size} of ${PROMPTS.length} recorded`;
+  $("#play").disabled = !have.has(S.i);
+  const cur = lines.querySelector("li.cur");  /* scroll only the list, never the page away from the reader */
+  if (cur) { const top = cur.offsetTop - lines.offsetTop; if (top < lines.scrollTop || top + cur.offsetHeight > lines.scrollTop + lines.clientHeight) lines.scrollTop = top - 40; }
+  S.read = [...have]; summary();
+}
+function go(i) { S.i = (i + PROMPTS.length) % PROMPTS.length; save(); draw(); }
+$("#next").onclick = () => { if (!rec) go(S.i + 1); };
+$("#back").onclick = () => { if (!rec) go(S.i - 1); };
+
+/* ---- recording: plain 16-bit WAV made right here, so the PC needs no converter ---- */
+let rec = null, stream = null, ctx = null;
+async function mic() {
+  if (stream && stream.active) return stream;
+  stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+  return stream;
+}
+async function start() {
+  const st = await mic();
+  ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+  await ctx.resume();
+  const src = ctx.createMediaStreamSource(st), proc = ctx.createScriptProcessor(4096, 1, 1), chunks = [];
+  proc.onaudioprocess = (e) => { const d = e.inputBuffer.getChannelData(0); chunks.push(new Float32Array(d)); let pk = 0; for (let k = 0; k < d.length; k += 16) pk = Math.max(pk, Math.abs(d[k])); $("#lvl").style.width = Math.min(100, pk * 140) + "%"; };
+  src.connect(proc); proc.connect(ctx.destination);
+  rec = { src, proc, chunks, t0: performance.now(), i: S.i };
+  $("#rec").classList.add("on"); $("#rec").setAttribute("aria-label", "Stop recording");
+  (function tick() { if (!rec) return; $("#rtime").textContent = "● " + ((performance.now() - rec.t0) / 1000).toFixed(1) + "s"; requestAnimationFrame(tick); })();
+}
+function wav(chunks, rate) {
+  const n = chunks.reduce((a, c) => a + c.length, 0), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, s) => { for (let k = 0; k < s.length; k++) v.setUint8(o + k, s.charCodeAt(k)); };
+  w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+  let o = 44; for (const c of chunks) for (let k = 0; k < c.length; k++, o += 2) { const x = Math.max(-1, Math.min(1, c[k])); v.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+  return new Blob([buf], { type: "audio/wav" });
+}
+async function stop() {
+  const r = rec; rec = null;
+  r.proc.disconnect(); r.src.disconnect();
+  $("#rec").classList.remove("on"); $("#rec").setAttribute("aria-label", "Record this line"); $("#lvl").style.width = "0";
+  const secs = (performance.now() - r.t0) / 1000;
+  if (secs < 0.6) { $("#rtime").textContent = "Too short, try again"; return; }
+  try { await DB.put(r.i, wav(r.chunks, ctx.sampleRate)); have.add(r.i); }
+  catch (e) { $("#rtime").textContent = "Couldn't save that take. Is the phone full?"; return; }
+  $("#rtime").textContent = `Saved line ${r.i + 1} (${secs.toFixed(1)}s)`;
+  if (r.i === S.i) go(S.i + 1); else draw();
+}
+$("#rec").onclick = async () => {
+  if (rec) return stop();
+  if (!navigator.mediaDevices || !window.isSecureContext) { $("#micmsg").textContent = "This page can't reach the microphone here. Open it from its own web address in Safari."; return; }
+  try { await start(); $("#micmsg").textContent = ""; }
+  catch (e) { $("#micmsg").textContent = "Microphone blocked. In Safari tap aA › Website Settings › Microphone › Allow, then try again."; }
+};
+const player = new Audio();
+$("#play").onclick = async () => {
+  if (rec) return;
+  const b = await DB.get(S.i); if (!b) return;
+  if (player.src) URL.revokeObjectURL(player.src);
+  player.src = URL.createObjectURL(b); player.play().catch(() => {});
+};
+
+/* ---- export: one .zip (no compression; WAV doesn't shrink much anyway) ---- */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (u8) => { let c = 0xffffffff; for (let k = 0; k < u8.length; k++) c = CRC[(c ^ u8[k]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+async function makeZip(entries) {
+  const parts = [], central = []; let offset = 0;
+  for (const { name, blob } of entries) {
+    const data = new Uint8Array(await blob.arrayBuffer()), nm = new TextEncoder().encode(name), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nm.length, true);
+    parts.push(h.buffer, nm, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, offset, true);
+    central.push(c.buffer, nm);
+    offset += 30 + nm.length + data.length;
+  }
+  const size = central.reduce((a, b) => a + b.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, entries.length, true); e.setUint16(10, entries.length, true); e.setUint32(12, size, true); e.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, e.buffer], { type: "application/zip" });
+}
+$("#export").onclick = async () => {
+  if (!have.size) { $("#expmsg").textContent = "Record a few lines first."; return; }
+  $("#expmsg").textContent = "Packing…";
+  const entries = [];
+  for (const i of [...have].sort((a, b) => a - b)) { const b = await DB.get(i); if (b) entries.push({ name: fileName(i), blob: b }); }
+  const d = new Date(), stamp = `${d.getMonth() + 1}-${d.getDate()}_${d.getHours()}${String(d.getMinutes()).padStart(2, "0")}`;
+  const zip = new File([await makeZip(entries)], `VSwap_lines_${stamp}.zip`, { type: "application/zip" });
+  $("#expmsg").textContent = `${entries.length} lines, ${(zip.size / 1e6).toFixed(1)} MB.`;
+  if (navigator.canShare && navigator.canShare({ files: [zip] })) {
+    try { await navigator.share({ files: [zip], title: "V Swap lines" }); $("#expmsg").textContent += " Pick Save to Files."; return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(zip); a.download = zip.name; document.body.append(a); a.click(); a.remove();
+};
+$("#wipe").onclick = async () => {
+  if (!have.size) return;
+  if ($("#wipe").dataset.armed !== "1") { $("#wipe").dataset.armed = "1"; $("#wipe").textContent = "Tap again to delete " + have.size; setTimeout(() => { $("#wipe").dataset.armed = ""; $("#wipe").textContent = "Delete all takes"; }, 4000); return; }
+  await DB.clear(); have = new Set(); $("#wipe").dataset.armed = ""; $("#wipe").textContent = "Delete all takes"; draw();
+};
+
+/* ---- checklists ---- */
+function checklist(el, items, withLinks) {
+  el.innerHTML = items.map(([id, title, sub, url]) => `<div class="check" data-id="${id}"><input type="checkbox" id="c-${id}"><label for="c-${id}"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</label>${withLinks && url ? `<a href="${url}">Get it</a>` : ""}</div>`).join("");
+  el.querySelectorAll("input").forEach((box) => {
+    const id = box.closest(".check").dataset.id;
+    box.checked = !!S.ticks[id];
+    box.closest(".check").classList.toggle("done", box.checked);
+    box.onchange = () => { S.ticks[id] = box.checked; box.closest(".check").classList.toggle("done", box.checked); save(); summary(); };
+  });
+}
+checklist($("#must"), MUST, true); checklist($("#nice"), NICE, true); checklist($("#scanList"), SCAN.map(([id, t]) => [id, t, "", ""]), false);
+function summary() {
+  const must = MUST.filter(([id]) => S.ticks[id]).length;
+  $("#setupBar").style.width = (must / MUST.length * 100) + "%";
+  $("#setupPct").textContent = `${must} of ${MUST.length} must-haves ready`;
+  const scan = SCAN.filter(([id]) => S.ticks[id]).length;
+  const rows = [
+    ["Lines recorded", `${S.read.length} of ${PROMPTS.length}`, S.read.length >= PROMPTS.length],
+    ["Head scan checklist", `${scan} of ${SCAN.length}`, scan === SCAN.length],
+    ["PC must-haves", `${must} of ${MUST.length}`, must === MUST.length],
+  ];
+  $("#status").innerHTML = rows.map(([a, b, ok]) => `<div class="check"><span style="width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;background:${ok ? "var(--c)" : "var(--p2)"};color:var(--k);font-weight:700">${ok ? "✓" : ""}</span><div style="flex:1"><b>${a}</b><small>${b}</small></div></div>`).join("");
+}
+route(); draw();
+DB.keys().then((k) => { have = new Set(k); draw(); }).catch(() => { $("#micmsg").textContent = "This browser can't save takes (private browsing?). Open the page in normal Safari."; });
+}
+</script>
+</body>
+</html>
